@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "LabProfile": {
+      "title": "LabProfile",
+      "description": "Laboratory and technician identity settings for Maheshwari Pathology Lab & Maheshwari Nursing Home.",
+      "type": "object",
+      "properties": {
+        "labName": { "type": "string", "description": "Primary pathology laboratory name" },
+        "hospitalName": { "type": "string", "description": "Associated nursing home or hospital name" },
+        "technicianName": { "type": "string", "description": "Lead lab technician full name" },
+        "qualification": { "type": "string", "description": "Technician qualification credential (e.g., DMLT)" },
+        "phone": { "type": "string", "description": "Laboratory contact phone number" },
+        "address": { "type": "string", "description": "Laboratory street or campus address" },
+        "regNumber": { "type": "string", "description": "Lab registration or license identifier" },
+        "footerNote": { "type": "string", "description": "Disclaimer or footer note printed on diagnostic reports" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" }
+      },
+      "required": ["labName", "hospitalName", "technicianName", "qualification", "phone", "createdAt", "updatedAt"]
+    },
+    "LabReport": {
+      "title": "LabReport",
+      "description": "Complete pathology diagnostic report with barcode ID, patient details, high/low measurements, and billing summary.",
+      "type": "object",
+      "properties": {
+        "reportNumber": { "type": "string", "description": "Unique lab report & Code-128 barcode identifier (e.g., MPL-20261202-001)" },
+        "patientName": { "type": "string", "description": "Patient full name" },
+        "patientAge": { "type": "string", "description": "Patient age string (e.g., 34 Yrs)" },
+        "patientGender": { "type": "string", "enum": ["Male", "Female", "Other"], "description": "Patient gender used for reference range evaluation" },
+        "patientPhone": { "type": "string", "description": "Optional patient contact number" },
+        "referredBy": { "type": "string", "description": "Referring physician or Self" },
+        "sampleType": { "type": "string", "description": "Specimen type collected" },
+        "panelNames": { "type": "array", "description": "Selected pathology panel names (bounded to 20 items)" },
+        "results": { "type": "array", "description": "Measured pathology test parameter rows with high/low status (bounded to 80 items)" },
+        "abnormalCount": { "type": "integer", "description": "Count of parameters flagged HIGH, LOW, CRITICAL_HIGH, or CRITICAL_LOW" },
+        "highCount": { "type": "integer", "description": "Count of parameters flagged HIGH or CRITICAL_HIGH" },
+        "lowCount": { "type": "integer", "description": "Count of parameters flagged LOW or CRITICAL_LOW" },
+        "subtotalAmount": { "type": "number", "description": "Gross test charges before discount in INR" },
+        "discountAmount": { "type": "number", "description": "Discount amount applied in INR" },
+        "totalAmount": { "type": "number", "description": "Net payable billing amount in INR" },
+        "paidAmount": { "type": "number", "description": "Amount received from patient in INR" },
+        "balanceAmount": { "type": "number", "description": "Remaining due balance in INR" },
+        "paymentStatus": { "type": "string", "enum": ["PAID", "PARTIAL", "DUE"], "description": "Payment settlement status" },
+        "clinicalNotes": { "type": "string", "description": "Optional technician or clinical remarks" },
+        "reportDateMillis": { "type": "integer", "description": "Report issue timestamp in epoch milliseconds" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "reportNumber", "patientName", "patientAge", "patientGender", "sampleType",
+        "panelNames", "results", "abnormalCount", "highCount", "lowCount",
+        "subtotalAmount", "discountAmount", "totalAmount", "paidAmount", "balanceAmount",
+        "paymentStatus", "reportDateMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "CustomTest": {
+      "title": "CustomTest",
+      "description": "Custom laboratory test parameter with reference range and rate saved by the lab technician.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Test parameter name" },
+        "category": { "type": "string", "description": "Pathology department/category" },
+        "unit": { "type": "string", "description": "Measurement unit" },
+        "maleMin": { "type": "number", "description": "Lower reference bound for males" },
+        "maleMax": { "type": "number", "description": "Upper reference bound for males" },
+        "femaleMin": { "type": "number", "description": "Lower reference bound for females" },
+        "femaleMax": { "type": "number", "description": "Upper reference bound for females" },
+        "refRangeText": { "type": "string", "description": "Formatted reference range display text" },
+        "price": { "type": "number", "description": "Test charge in INR" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" }
+      },
+      "required": ["name", "category", "unit", "refRangeText", "price", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/lab_profile/{profileId}": {
+      "schema": { "$ref": "#/entities/LabProfile" },
+      "description": "User-isolated laboratory header and technician settings"
+    },
+    "/users/{userId}/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/LabReport" },
+      "description": "User-isolated complete patient pathology reports with barcode ID, measurements, and billing"
+    },
+    "/users/{userId}/custom_tests/{testId}": {
+      "schema": { "$ref": "#/entities/CustomTest" },
+      "description": "User-isolated custom pathology tests and price list items"
+    }
+  }
+}

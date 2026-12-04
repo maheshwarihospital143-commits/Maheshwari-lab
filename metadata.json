@@ -1,0 +1,6 @@
+{
+  "name": "Maheshwari Lab",
+  "description": "Complete pathology lab reporting with high/low reference range analysis, billing amounts, and printable PDF reports for Maheshwari Pathology Lab & Maheshwari Nursing Home.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

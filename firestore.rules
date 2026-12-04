@@ -1,0 +1,199 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || data[key] == null || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidLabProfile(data) {
+      return data.labName is string && data.labName.size() >= 1 && data.labName.size() <= 120 &&
+             data.hospitalName is string && data.hospitalName.size() >= 1 && data.hospitalName.size() <= 120 &&
+             data.technicianName is string && data.technicianName.size() >= 1 && data.technicianName.size() <= 100 &&
+             data.qualification is string && data.qualification.size() >= 1 && data.qualification.size() <= 60 &&
+             data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 30 &&
+             isValidOptionalString(data, 'address', 240) &&
+             isValidOptionalString(data, 'regNumber', 60) &&
+             isValidOptionalString(data, 'footerNote', 300) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLabReport(data) {
+      return data.reportNumber is string && data.reportNumber.size() >= 1 && data.reportNumber.size() <= 40 &&
+             data.patientName is string && data.patientName.size() >= 1 && data.patientName.size() <= 100 &&
+             data.patientAge is string && data.patientAge.size() >= 1 && data.patientAge.size() <= 30 &&
+             data.patientGender is string && data.patientGender in ['Male', 'Female', 'Other'] &&
+             isValidOptionalString(data, 'patientPhone', 30) &&
+             isValidOptionalString(data, 'referredBy', 100) &&
+             data.sampleType is string && data.sampleType.size() >= 1 && data.sampleType.size() <= 60 &&
+             data.panelNames is list && data.panelNames.size() <= 20 &&
+             (data.panelNames.size() == 0 || data.panelNames[0] is string) &&
+             data.results is list && data.results.size() >= 1 && data.results.size() <= 80 &&
+             data.results[0] is map &&
+             data.abnormalCount is int && data.abnormalCount >= 0 && data.abnormalCount <= 80 &&
+             data.highCount is int && data.highCount >= 0 && data.highCount <= 80 &&
+             data.lowCount is int && data.lowCount >= 0 && data.lowCount <= 80 &&
+             data.subtotalAmount is number && data.subtotalAmount >= 0 && data.subtotalAmount <= 1000000 &&
+             data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= 1000000 &&
+             data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 1000000 &&
+             data.paidAmount is number && data.paidAmount >= 0 && data.paidAmount <= 1000000 &&
+             data.balanceAmount is number && data.balanceAmount >= 0 && data.balanceAmount <= 1000000 &&
+             data.paymentStatus is string && data.paymentStatus in ['PAID', 'PARTIAL', 'DUE'] &&
+             isValidOptionalString(data, 'clinicalNotes', 600) &&
+             data.reportDateMillis is int && data.reportDateMillis > 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomTest(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.unit is string && data.unit.size() <= 30 &&
+             isValidOptionalNumber(data, 'maleMin', -100000, 1000000) &&
+             isValidOptionalNumber(data, 'maleMax', -100000, 1000000) &&
+             isValidOptionalNumber(data, 'femaleMin', -100000, 1000000) &&
+             isValidOptionalNumber(data, 'femaleMax', -100000, 1000000) &&
+             data.refRangeText is string && data.refRangeText.size() <= 60 &&
+             data.price is number && data.price >= 0 && data.price <= 100000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      match /lab_profile/{profileId} {
+        allow get: if isOwner(userId) && isValidId(profileId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(profileId) &&
+                         incoming().keys().hasAll([
+                           'labName', 'hospitalName', 'technicianName',
+                           'qualification', 'phone', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'labName', 'hospitalName', 'technicianName',
+                           'qualification', 'phone', 'address', 'regNumber',
+                           'footerNote', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidLabProfile(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(profileId) &&
+                         isValidLabProfile(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'labName', 'hospitalName', 'technicianName',
+                           'qualification', 'phone', 'address', 'regNumber',
+                           'footerNote', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(profileId);
+      }
+
+      match /reports/{reportId} {
+        allow get: if isOwner(userId) && isValidId(reportId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(reportId) &&
+                         incoming().keys().hasAll([
+                           'reportNumber', 'patientName', 'patientAge', 'patientGender',
+                           'sampleType', 'panelNames', 'results',
+                           'abnormalCount', 'highCount', 'lowCount',
+                           'subtotalAmount', 'discountAmount', 'totalAmount',
+                           'paidAmount', 'balanceAmount', 'paymentStatus',
+                           'reportDateMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'reportNumber', 'patientName', 'patientAge', 'patientGender',
+                           'patientPhone', 'referredBy', 'sampleType', 'panelNames',
+                           'results', 'abnormalCount', 'highCount', 'lowCount',
+                           'subtotalAmount', 'discountAmount', 'totalAmount',
+                           'paidAmount', 'balanceAmount', 'paymentStatus',
+                           'clinicalNotes', 'reportDateMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidLabReport(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(reportId) &&
+                         isValidLabReport(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'paidAmount', 'balanceAmount', 'paymentStatus', 'updatedAt'
+                           ]) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'reportNumber', 'patientName', 'patientAge', 'patientGender',
+                             'patientPhone', 'referredBy', 'sampleType', 'panelNames',
+                             'results', 'abnormalCount', 'highCount', 'lowCount',
+                             'subtotalAmount', 'discountAmount', 'totalAmount',
+                             'paidAmount', 'balanceAmount', 'paymentStatus',
+                             'clinicalNotes', 'reportDateMillis', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(reportId);
+      }
+
+      match /custom_tests/{testId} {
+        allow get: if isOwner(userId) && isValidId(testId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(testId) &&
+                         incoming().keys().hasAll([
+                           'name', 'category', 'unit', 'refRangeText', 'price', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'name', 'category', 'unit', 'maleMin', 'maleMax',
+                           'femaleMin', 'femaleMax', 'refRangeText', 'price',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCustomTest(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(testId) &&
+                         isValidCustomTest(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'category', 'unit', 'maleMin', 'maleMax',
+                           'femaleMin', 'femaleMax', 'refRangeText', 'price', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(testId);
+      }
+    }
+  }
+}
